@@ -1,0 +1,41 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+ AA0000000000000000000001 = {isa = PBXProject; attributes = {LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700;}; buildConfigurationList = AA0000000000000000000010; developmentRegion = en; knownRegions = (en, Base); mainGroup = AA0000000000000000000003; packageReferences = (AA0000000000000000000020); productRefGroup = AA0000000000000000000005; projectDirPath = ""; projectRoot = ""; targets = (AA0000000000000000000002, AA0000000000000000000031); };
+ AA0000000000000000000002 = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000011; buildPhases = (AA0000000000000000000007, AA0000000000000000000008, AA0000000000000000000009); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (AA0000000000000000000004); name = AppLess; packageProductDependencies = (AA0000000000000000000021, AA0000000000000000000022); productName = AppLess; productReference = AA0000000000000000000006; productType = "com.apple.product-type.application"; };
+ AA0000000000000000000003 = {isa = PBXGroup; children = (AA0000000000000000000004, AA0000000000000000000030, AA0000000000000000000016, AA0000000000000000000040, AA0000000000000000000005); sourceTree = "<group>";};
+ AA0000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = AppLess; sourceTree = "<group>";};
+ AA0000000000000000000005 = {isa = PBXGroup; children = (AA0000000000000000000006, AA0000000000000000000032); name = Products; sourceTree = "<group>";};
+ AA0000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = AppLess.app; sourceTree = BUILT_PRODUCTS_DIR;};
+ AA0000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ AA0000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AA0000000000000000000023, AA0000000000000000000024); runOnlyForDeploymentPostprocessing = 0;};
+ AA0000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AA0000000000000000000041); runOnlyForDeploymentPostprocessing = 0;};
+ AA0000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000012, AA0000000000000000000013); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+ AA0000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000014, AA0000000000000000000015); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+ AA0000000000000000000012 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_TESTABILITY = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone";}; name = Debug;};
+ AA0000000000000000000013 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule;}; name = Release;};
+ AA0000000000000000000014 = {isa = XCBuildConfiguration; baseConfigurationReference = AA0000000000000000000016; buildSettings = {}; name = Debug;};
+ AA0000000000000000000015 = {isa = XCBuildConfiguration; baseConfigurationReference = AA0000000000000000000016; buildSettings = {}; name = Release;};
+ AA0000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppLess.xcconfig; sourceTree = SOURCE_ROOT;};
+ AA0000000000000000000020 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/thesysdev/openui.git"; requirement = {kind = exactVersion; version = 1.3.0;};};
+ AA0000000000000000000021 = {isa = XCSwiftPackageProductDependency; package = AA0000000000000000000020; productName = OpenUI;};
+ AA0000000000000000000022 = {isa = XCSwiftPackageProductDependency; package = AA0000000000000000000020; productName = OpenUIIntelligentUI;};
+ AA0000000000000000000023 = {isa = PBXBuildFile; productRef = AA0000000000000000000021;};
+ AA0000000000000000000024 = {isa = PBXBuildFile; productRef = AA0000000000000000000022;};
+ AA0000000000000000000040 = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "../assets/home-bg.jpg"; sourceTree = SOURCE_ROOT;};
+ AA0000000000000000000041 = {isa = PBXBuildFile; fileRef = AA0000000000000000000040;};
+ AA0000000000000000000030 = {isa = PBXFileSystemSynchronizedRootGroup; path = AppLessUITests; sourceTree = "<group>";};
+ AA0000000000000000000031 = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000033; buildPhases = (AA0000000000000000000034); buildRules = (); dependencies = (AA0000000000000000000035); fileSystemSynchronizedGroups = (AA0000000000000000000030); name = AppLessUITests; productName = AppLessUITests; productReference = AA0000000000000000000032; productType = "com.apple.product-type.bundle.ui-testing";};
+ AA0000000000000000000032 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = AppLessUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+ AA0000000000000000000033 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000036, AA0000000000000000000037); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+ AA0000000000000000000034 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ AA0000000000000000000035 = {isa = PBXTargetDependency; target = AA0000000000000000000002; targetProxy = AA0000000000000000000038;};
+ AA0000000000000000000038 = {isa = PBXContainerItemProxy; containerPortal = AA0000000000000000000001; proxyType = 1; remoteGlobalIDString = AA0000000000000000000002; remoteInfo = AppLess;};
+ AA0000000000000000000036 = {isa = XCBuildConfiguration; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = dev.thesys.appless.swift.uitests; TEST_TARGET_NAME = AppLess; PRODUCT_NAME = AppLessUITests; ALWAYS_SEARCH_USER_PATHS = NO;}; name = Debug;};
+ AA0000000000000000000037 = {isa = XCBuildConfiguration; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = dev.thesys.appless.swift.uitests; TEST_TARGET_NAME = AppLess; PRODUCT_NAME = AppLessUITests; ALWAYS_SEARCH_USER_PATHS = NO;}; name = Release;};
+ };
+ rootObject = AA0000000000000000000001;
+}

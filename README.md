@@ -49,6 +49,10 @@ turns into live, interactive native components.
 > generative-UI OS could feel like, not a working replacement for your apps, at
 > least until someone [makes it real](#fork-it-and-make-it-yours).
 
+## Native Swift app
+
+The [iPhone app and local MCP gateway](native/README.md) use the OpenUI Swift 1.3.0 renderer. Open the Xcode project to try the offline screen or connect a model and MCP tools.
+
 ## Quick start
 
 ```bash
