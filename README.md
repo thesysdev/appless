@@ -58,21 +58,62 @@ npm install            # postinstall applies the react-lang patch
 npm run ios            # or: npm run android, or npm start for Expo Go
 ```
 
-On first launch the app asks for a [Thesys](https://console.thesys.dev/keys) API
-key and stores it on-device (Keychain / Keystore). Generation runs straight from
-the phone to [OpenUI Cloud](https://openui.com), which owns the system prompt
-and routes the model call to Cerebras. There is no backend to deploy.
+By default, screens are generated through **OpenUI Cloud** (`https://api.thesys.dev/v1`)
+using `google/gemma-4-31b-it`. On first launch, enter your key from
+[console.thesys.dev/keys](https://console.thesys.dev/keys) (stored on-device in
+Keychain/Keystore), or copy `.env.example` to `.env.local` and set
+`EXPO_PUBLIC_THESYS_API_KEY`.
 
-To skip the key prompt during development, or to turn on optional tools, drop a
-`.env.local` in the project root:
+To self-host with [OUI-1](https://huggingface.co/thesysdev/OUI-1) and
+**vLLM 0.24 or newer** on a GPU host instead:
 
 ```bash
-EXPO_PUBLIC_THESYS_API_KEY=sk-th-...    # skip the first-launch key screen
-# EXPO_PUBLIC_EXA_API_KEY=              # enable the web_search tool (Exa)
-# EXPO_PUBLIC_UNSPLASH_ACCESS_KEY=      # real semantic photos (else LoremFlickr)
-# EXPO_PUBLIC_GENOS_MODEL=google/gemma-4-31b-it
-# EXPO_PUBLIC_THESYS_BASE_URL=          # any OpenAI-compatible OpenUI Cloud endpoint
+pip install "vllm>=0.24"
+bash scripts/serve-oui.sh
 ```
+
+The script serves the merged checkpoint as `OUI-1`, with FP8 weights, a
+16,384-token context, four concurrent sequences, and the `gemma4` tool-call
+parser. It uses the checkpoint's diffusion sampler settings. Follow the
+[model card](https://huggingface.co/thesysdev/OUI-1#vllm-recommended) for hardware
+requirements (FP8 weights occupy about 25.8 GiB, plus runtime/cache memory).
+Override `VLLM_HOST`, `VLLM_PORT`, `VLLM_MAX_MODEL_LEN`, or `VLLM_MAX_NUM_SEQS` as
+needed; additional arguments are forwarded to `vllm serve`.
+
+Point `.env.local` at your server:
+
+```bash
+EXPO_PUBLIC_MODEL_BASE_URL=http://192.168.1.100:8000/v1
+EXPO_PUBLIC_APPLESS_MODEL=OUI-1
+EXPO_PUBLIC_APPLESS_MAX_TOKENS=4096
+EXPO_PUBLIC_APPLESS_PREFETCH_LIMIT=1
+# EXPO_PUBLIC_EXA_API_KEY=             # enable web_search (Exa)
+# EXPO_PUBLIC_UNSPLASH_ACCESS_KEY=     # semantic photos (else LoremFlickr)
+```
+
+Replace the example IP with your GPU host's LAN address, or use its HTTPS URL.
+On a real phone, `localhost` is the phone itself. For a standalone native build,
+prefer an HTTPS endpoint; cleartext HTTP/local-network access may require
+platform-specific build permissions. Web builds also need the server to allow
+their origin. Restart Expo after changing environment values.
+
+Authentication is required by default when targeting `https://api.thesys.dev/v1`,
+and optional for custom/local servers unless `EXPO_PUBLIC_MODEL_AUTH_REQUIRED=1`
+is set (or the server returns 401/403). Entered keys are stored per endpoint in
+Keychain/Keystore (localStorage on web). For development,
+`EXPO_PUBLIC_THESYS_API_KEY` or `EXPO_PUBLIC_MODEL_API_KEY` skips entry, though
+all `EXPO_PUBLIC_*` values are embedded in the app bundle. Remote vLLM
+deployments should sit behind authenticated HTTPS access; see
+[vLLM security](https://docs.vllm.ai/en/latest/usage/security/).
+
+OUI-1 streams committed 256-token blocks. It ignores request temperature and seed,
+so the client sends neither. The original prefetch logic generates likely next
+screens ahead of a tap. `EXPO_PUBLIC_APPLESS_PREFETCH_LIMIT` controls how many
+destinations to generate per screen: `1` by default, `0` to disable, up to `6`.
+This is optional and trades extra model requests for faster navigation.
+If the server rejects the context length, the app retries after dropping the
+oldest complete ancestor exchange, preserving the current request and tool
+results. If those alone exceed the limit, it reports an actionable error.
 
 > Expo SDK 54 is pinned to match the Expo Go build on the App Store and Play
 > Store. If your Expo Go reports a different SDK, run
@@ -82,8 +123,8 @@ EXPO_PUBLIC_THESYS_API_KEY=sk-th-...    # skip the first-launch key screen
 
 ```mermaid
 flowchart LR
-  A["ui/contract.tsx<br/>(one contract)"] --> B["chatLibrary + prompt spec<br/>(generated config)"]
-  B --> C["OpenUI Cloud → Cerebras<br/>(streaming)"]
+  A["ui/contract.tsx<br/>(one contract)"] --> B["system prompt<br/>(generated)"]
+  B --> C["OUI-1 / vLLM<br/>(streaming)"]
   C --> D["openui-lang<br/>(the DSL)"]
   D --> E["Renderer<br/>(react-lang)"]
   E --> F["native UI<br/>(Cupertino / Material)"]
@@ -91,10 +132,8 @@ flowchart LR
 
 One contract, `ui/contract.tsx`, is the single source of truth for every
 component the model can use: its name, its props, and a description. That
-contract is serialized into the `chatLibrary` OpenUI Cloud generates the system
-prompt from, so the model always knows exactly the UI vocabulary the app can
-render - and Cloud validates every screen it streams back against that same
-library. As tokens stream back, the OpenUI
+contract generates the system prompt, so the model always knows exactly the UI
+vocabulary the app can render. As tokens stream back, the OpenUI
 [`<Renderer>`](https://openui.com) parses openui-lang incrementally and paints
 real native components, live, before the response has even finished.
 
@@ -116,7 +155,7 @@ the OpenUI stack:
 | Package | Role |
 | --- | --- |
 | [`@openuidev/react-lang`](https://openui.com) | The OpenUI runtime: parses streaming openui-lang and renders it through a pluggable component library. The core of the whole app. |
-| [`@openuidev/thesys-server`](https://openui.com) | Turns the component contract into the OpenUI Cloud request config - `chatLibrary` + AppLess prompt options (`npm run generate:prompt`). |
+| [`@openuidev/cli`](https://openui.com) | Generates the system prompt from the component contract (`npm run generate:prompt`). |
 | [`expo`](https://expo.dev) / [`react-native`](https://reactnative.dev) | The native app runtime (Expo SDK 54, New Architecture). |
 | [`react-native-svg`](https://github.com/software-mansion/react-native-svg) | Chart geometry shared across both design systems. |
 | [`react-native-webview`](https://github.com/react-native-webview/react-native-webview) | Keyless Google Maps embed for `MapView`. |
@@ -126,22 +165,22 @@ the OpenUI stack:
 | [`zod`](https://zod.dev) | Prop schemas in the component contract. |
 | [`@react-native-community/slider`](https://github.com/callstack/react-native-slider) | Native slider input for forms. |
 
-Screens are generated through [OpenUI Cloud](https://openui.com) on
-[Cerebras](https://cloud.cerebras.ai); live search is powered by
-[Exa](https://exa.ai). Both are bring-your-own-key.
+Screens are generated by [OUI-1](https://huggingface.co/thesysdev/OUI-1) on your
+vLLM server; optional live search is powered by [Exa](https://exa.ai) with your
+own Exa key.
 
 ## Design systems
 
 The model-facing contract and the design languages are deliberately separate so
 platforms can look native without ever drifting the prompt:
 
-- [`ui/contract.tsx`](src/genos/ui/contract.tsx) - component names, prop schemas,
+- [`ui/contract.tsx`](src/appless/ui/contract.tsx) - component names, prop schemas,
   and descriptions. The single source that generates the system prompt.
-- [`ui/cupertino/`](src/genos/ui/cupertino) - iOS renderers: inset grouped
+- [`ui/cupertino/`](src/appless/ui/cupertino) - iOS renderers: inset grouped
   lists, icon badges, segmented tabs, iOS switch.
-- [`ui/material/`](src/genos/ui/material) - Android renderers: Material 3 tonal
+- [`ui/material/`](src/appless/ui/material) - Android renderers: Material 3 tonal
   surfaces, ripple, filter chips, underline tabs, native switch.
-- [`ui/shared/`](src/genos/ui/shared) - chart, map, form, and image logic shared
+- [`ui/shared/`](src/appless/ui/shared) - chart, map, form, and image logic shared
   by every design system.
 
 ## Tests
@@ -151,6 +190,11 @@ npm test    # renders exemplar generated screens through the full
             # parser -> Renderer -> native component pipeline (jest-expo,
             # headless), for both Cupertino and Material renderer sets
 ```
+
+For a live check, start vLLM and the app, open a screen, tap a detail row, submit
+a form, and (with an Exa key) request current weather. Confirm that the tool
+result becomes the next screen. Set the prefetch limit to `0` to check generation
+only when the user requests a screen.
 
 ## Fork it and make it yours
 

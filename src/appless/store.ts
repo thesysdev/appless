@@ -1,3 +1,4 @@
+import { APPLESS_PREFETCH_LIMIT } from "../config";
 import type { AppDef } from "./apps";
 import { APPS } from "./apps";
 import type { ChatMessage } from "./stream";
@@ -43,8 +44,8 @@ export function parseOsCommand(text: string): Screen["osCommand"] | undefined {
 
 // Store
 /**
- * Coalesce streaming re-renders. The provider streams at ~1850 tok/s - a delta
- * every fraction of a millisecond. Re-parsing and re-rendering the whole native
+ * Coalesce streaming re-renders, including bursts of OUI-1 diffusion blocks.
+ * Re-parsing and re-rendering the whole native
  * component tree (SVG icons, images, charts) on every tiny delta produces a
  * render storm that, on React Native's reconciler, can race native layout/image
  * callbacks into a setState loop ("Maximum update depth exceeded"). Buffering
@@ -123,7 +124,6 @@ class ScreenStore {
 export const screenStore = new ScreenStore();
 
 // Controller: generation, navigation cache, speculative prefetch
-const MAX_PREFETCH = 6;
 /** How many ancestor screens to replay as conversation context. */
 const CONTEXT_DEPTH = 2;
 /** A cached screen still pending/streaming after this long is considered stuck. */
@@ -143,29 +143,64 @@ const inflight = new Map<string, AbortController>();
 
 const actionKey = (parentId: string, message: string) => `${parentId} ${message}`;
 
+const INLINE_PREFIX = "]]>openui:";
+const INLINE_MARKER = /^\]\]>openui:([a-z]+)(?:\?.*)?$/;
+const INLINE_RETRY = /([^\n])(?=\]\]>openui:content(?:\?|\r?\n|$))/g;
+const INLINE_RETRY_CUT = /[^\n](\]\]>[a-z:]*)$/;
+
 /**
- * Strip OpenUI Cloud's inline section markers: the stream opens with
- * `]]>openui:content?thesys=true&…` and closes with `]]>openui:end`. Partial
- * markers (a chunk boundary inside the sentinel) are dropped too, so the
- * renderer never sees a marker fragment - `]]>` followed by marker characters
- * at the very end of the buffer is never valid openui-lang.
+ * Unwrap OpenUI Gateway inline framing (`]]>openui:content?...` / `]]>openui:end`),
+ * keeping the last `content` section so Autofix repairs replace an earlier attempt
+ * and holding back incomplete trailing markers mid-stream.
  */
-function stripInlineMarkers(text: string): string {
-  return text
-    .replace(/^\s*\]\]>openui:content(?:\?\S*)?[^\S\n]*\n?/, "")
-    .replace(/\n?\]\]>openui:end[\s\S]*$/, "")
-    .replace(/\n?\]\]>[\w:?=&.-]*$/, "");
+function unwrapInline(raw: string): string {
+  if (!raw.includes("]]>")) {
+    const nl = raw.lastIndexOf("\n");
+    const last = raw.slice(nl + 1);
+    if (last !== "" && INLINE_PREFIX.startsWith(last)) {
+      return raw.slice(0, Math.max(nl, 0)).replace(/\r$/, "");
+    }
+    return raw;
+  }
+  let text = raw.replace(INLINE_RETRY, "$1\n");
+  const cut = INLINE_RETRY_CUT.exec(text);
+  if (cut && `${INLINE_PREFIX}content`.startsWith(cut[1])) {
+    text = text.slice(0, cut.index + 1);
+  }
+  const lines = text.split("\n");
+  const last = lines[lines.length - 1];
+  if (last !== "" && (last.startsWith(INLINE_PREFIX) || INLINE_PREFIX.startsWith(last))) {
+    lines.pop();
+  }
+  const sections: Array<{ kind: string | null; lines: string[] }> = [{ kind: null, lines: [] }];
+  for (const [i, line] of lines.entries()) {
+    const match = INLINE_MARKER.exec(line.replace(/\r$/, ""));
+    if (!match) {
+      sections[sections.length - 1].lines.push(line);
+      continue;
+    }
+    const prev = sections[sections.length - 1].lines;
+    if (prev.length) prev[prev.length - 1] = prev[prev.length - 1].replace(/\r$/, "");
+    if (match[1] === "end") {
+      if (i === lines.length - 2 && lines[i + 1] === "") break;
+      continue;
+    }
+    sections.push({ kind: match[1], lines: [] });
+  }
+  const win = Math.max(0, sections.map((s) => s.kind).lastIndexOf("content"));
+  return sections[win].lines.join("\n");
 }
 
 /**
- * Strip markdown fences the model may wrap around the program. Safe on
- * partial streams, and safe on programs that legitimately contain a fence
- * mid-text: the trailing cut only applies when an opening fence was present.
+ * Unwrap OpenUI inline markers and strip markdown fences the model may wrap
+ * around the program. Safe on partial streams, and safe on programs that
+ * legitimately contain a fence mid-text: the trailing cut only applies when
+ * an opening fence was present.
  */
 export function cleanLang(text: string): string {
-  const t0 = stripInlineMarkers(text);
-  const opened = /^\s*```/.test(t0);
-  let t = t0.replace(/^\s*```[\w-]*[^\S\n]*\n?/, "");
+  const unwrapped = unwrapInline(text);
+  const opened = /^\s*```/.test(unwrapped);
+  let t = unwrapped.replace(/^\s*```[\w-]*[^\S\n]*\n?/, "");
   if (opened) {
     const end = t.indexOf("\n```");
     if (end !== -1) t = t.slice(0, end);
@@ -324,7 +359,7 @@ export function openApp(app: AppDef): string {
 /** `${appId} ${request}` → screen id, so repeated deep links reuse one screen. */
 const deepLinkIndex = new Map<string, string>();
 
-/** Open a screen in another app via a genos://open deep link. */
+/** Open a screen in another app via an appless://open deep link. */
 export function openDeepLink(appId: string, request: string): string {
   const key = `${appId.toLowerCase()} ${request}`;
   const existing = deepLinkIndex.get(key);
@@ -428,7 +463,7 @@ function maybePrefetch(id: string) {
   const screen = screenStore.get(id);
   if (!screen || screen.status !== "done") return;
 
-  for (const message of extractActions(cleanLang(screen.content)).slice(0, MAX_PREFETCH)) {
+  for (const message of extractActions(cleanLang(screen.content)).slice(0, APPLESS_PREFETCH_LIMIT)) {
     const key = actionKey(id, message);
     if (actionIndex.has(key)) continue;
     const childId = launchScreen({
@@ -441,4 +476,3 @@ function maybePrefetch(id: string) {
     actionIndex.set(key, childId);
   }
 }
-
